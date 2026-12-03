@@ -784,6 +784,185 @@ function artKoch(cv){
   });
 }
 
+/* ===================== 수학 아트 (추가 2) ===================== */
+/* --- 피타고라스 나무 --- */
+function artPytree(cv){
+  const {ctx,W,H} = prep(cv), maxD = 11, base = Math.min(W/7.2, H/5.4), cx = W/2, by = H*.93;
+  function sq(x1,y1,x2,y2,d,a,lim){
+    const dx = x2-x1, dy = y2-y1, x3 = x2+dy, y3 = y2-dx, x4 = x1+dy, y4 = y1-dx;
+    ctx.fillStyle = `hsl(${d < 4 ? 28 : 28 + (d-3)*12},${55 + d*3}%,${30 + d*4}%)`;
+    ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.lineTo(x3,y3); ctx.lineTo(x4,y4); ctx.closePath(); ctx.fill();
+    if (d >= lim) return;
+    const c = Math.cos(a), s = Math.sin(a), ex = x3-x4, ey = y3-y4;
+    const x5 = x4 + c*c*ex + c*s*ey, y5 = y4 + c*c*ey - c*s*ex;
+    sq(x4,y4,x5,y5,d+1,a,lim); sq(x5,y5,x3,y3,d+1,a,lim);
+  }
+  return loop(el => {
+    bg(ctx,W,H);
+    const lim = Math.min(maxD, Math.floor(el/1100)), a = Math.PI/4 + .22*Math.sin(el*0.00022);
+    sq(cx-base/2, by, cx+base/2, by, 0, a, lim);
+    mathLabel(ctx,W,H,'a² + b² = c²');
+    infoText(ctx,W,H,[[`${lim}단계 · 정사각형 ${(2**(lim+1)-1).toLocaleString()}개`, .03, 'rgba(255,255,255,.75)'],[`직각삼각형의 각 ${Math.round(a*180/Math.PI)}°`, .028, '#ffe7a8']], undefined, H*.17);
+  });
+}
+
+/* --- 로렌츠 끌개 --- */
+function artLorenz(cv){
+  const {ctx,W,H} = prep(cv), s = Math.min(W,H)/62, cx = W/2, cy = H*.52, P = [];
+  let x = .1, y = 0, z = 0;
+  return loop(el => {
+    for (let i=0;i<8;i++){ const dt = .006, dx = 10*(y-x), dy = x*(28-z) - y, dz = x*y - 8/3*z; x += dx*dt; y += dy*dt; z += dz*dt; P.push([x,y,z]); }
+    if (P.length > 9000) P.splice(0, P.length - 9000);
+    bg(ctx,W,H);
+    const th = el*0.00012, c = Math.cos(th), sn = Math.sin(th);
+    const pr = p => [cx + (p[0]*c - p[1]*sn)*s, cy - (p[2]-25)*s];
+    ctx.lineWidth = 1.4; ctx.lineJoin = 'round';
+    for (let i=1;i<P.length;i+=60){
+      ctx.strokeStyle = `hsla(${(200 + i/P.length*160)%360},85%,62%,${.35 + .65*i/P.length})`;
+      ctx.beginPath(); let q = pr(P[i-1]); ctx.moveTo(q[0],q[1]);
+      for (let j=i;j<Math.min(P.length,i+61);j++){ q = pr(P[j]); ctx.lineTo(q[0],q[1]); } ctx.stroke();
+    }
+    const q = pr(P[P.length-1]); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(q[0],q[1],4.5,0,Math.PI*2); ctx.fill();
+    mathLabel(ctx,W,H,"x' = 10(y − x),  y' = x(28 − z) − y,  z' = xy − 8z/3");
+    infoText(ctx,W,H,[[`날씨 연구에서 나온 식 — 절대 같은 길을 두 번 지나지 않아요`, .028, 'rgba(255,255,255,.7)']], undefined, H*.17);
+  });
+}
+
+/* --- 이중 진자 (카오스) --- */
+function artPendulum(cv){
+  const {ctx,W,H} = prep(cv), tr = trail(W,H), L = Math.min(W,H)*.2, ox = W/2, oy = H*.36, g = 9.8;
+  const a0 = Math.PI*(.62 + Math.random()*.2), b0 = Math.PI*(.55 + Math.random()*.3);
+  const ps = [{a:a0, b:b0, va:0, vb:0, col:'#ff7eb6', last:null}, {a:a0+0.001, b:b0, va:0, vb:0, col:'#7ee8fa', last:null}];
+  let prev = 0;
+  const stepP = (p, dt) => {
+    const {a,b,va,vb} = p, d = a-b, den = 3 - Math.cos(2*d);
+    const aa = (-g*3*Math.sin(a) - g*Math.sin(a-2*b) - 2*Math.sin(d)*(vb*vb + va*va*Math.cos(d))) / den;
+    const ab = (2*Math.sin(d)*(va*va*2 + g*2*Math.cos(a) + vb*vb*Math.cos(d))) / den;
+    p.va += aa*dt; p.vb += ab*dt; p.a += p.va*dt; p.b += p.vb*dt;
+  };
+  return loop(el => {
+    const real = Math.min(.05, (el - prev)/1000); prev = el;
+    for (let k=0;k<24;k++) ps.forEach(p => stepP(p, real*1.6/24));
+    tr.x.save(); tr.x.globalCompositeOperation = 'destination-out'; tr.x.fillStyle = 'rgba(0,0,0,.012)'; tr.x.fillRect(0,0,W,H); tr.x.restore();
+    bg(ctx,W,H);
+    ps.forEach(p => {
+      const x1 = ox + L*Math.sin(p.a), y1 = oy + L*Math.cos(p.a), x2 = x1 + L*Math.sin(p.b), y2 = y1 + L*Math.cos(p.b);
+      if (p.last){ tr.x.strokeStyle = p.col; tr.x.lineWidth = 2; tr.x.beginPath(); tr.x.moveTo(p.last[0],p.last[1]); tr.x.lineTo(x2,y2); tr.x.stroke(); }
+      p.last = [x2,y2]; p.pos = [x1,y1,x2,y2];
+    });
+    ctx.drawImage(tr.c, 0, 0, W, H);
+    ps.forEach(p => { const [x1,y1,x2,y2] = p.pos;
+      ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(ox,oy); ctx.lineTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+      ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(x1,y1,7,0,Math.PI*2); ctx.arc(x2,y2,9,0,Math.PI*2); ctx.fill(); });
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ox,oy,5,0,Math.PI*2); ctx.fill();
+    infoText(ctx,W,H,[[`두 진자의 처음 각도 차이: 0.001 라디안`, .03, '#fff'],[`● 분홍  ● 하늘 — 처음엔 똑같이 움직이다가 곧 완전히 달라져요 (카오스)`, .026, 'rgba(255,255,255,.7)']], W*.04, H*.1, 'left');
+  });
+}
+
+/* --- 울람 나선 (소수) --- */
+function artUlam(cv){
+  const {ctx,W,H} = prep(cv), tr = trail(W,H), side = 201, N = side*side, cell = Math.min(W*.9, H*.9)/side, cx = W/2, cy = H/2, dur = 26000;
+  const sieve = new Uint8Array(N+1); sieve[0] = sieve[1] = 1; for (let i=2;i*i<=N;i++) if (!sieve[i]) for (let j=i*i;j<=N;j+=i) sieve[j] = 1;
+  const pos = new Int16Array((N+1)*2); let x = 0, y = 0, n = 1, len = 1, dir = 0; const D = [[1,0],[0,-1],[-1,0],[0,1]];
+  pos[2] = 0; pos[3] = 0;
+  while (n < N){ for (let r=0;r<2 && n<N;r++){ for (let k=0;k<len && n<N;k++){ x += D[dir][0]; y += D[dir][1]; n++; pos[n*2] = x; pos[n*2+1] = y; } dir = (dir+1)%4; } len++; }
+  let drawn = 1, primes = 0;
+  return loop(el => {
+    const e = el % (dur + 5000), upto = Math.min(N, Math.floor(N*Math.pow(Math.min(1, e/dur), 1.6)) + 1);
+    if (upto < drawn){ tr.x.clearRect(0,0,W,H); drawn = 1; primes = 0; }
+    for (let k=drawn+1;k<=upto;k++){
+      if (sieve[k]) continue; primes++;
+      const px = cx + pos[k*2]*cell, py = cy + pos[k*2+1]*cell;
+      tr.x.fillStyle = `hsl(${40 + Math.hypot(pos[k*2],pos[k*2+1])/side*120},90%,${k < 400 ? 70 : 62}%)`;
+      const sz = Math.max(1.2, cell*.9); tr.x.fillRect(px - sz/2, py - sz/2, sz, sz);
+    }
+    drawn = upto;
+    bg(ctx,W,H); ctx.drawImage(tr.c, 0, 0, W, H);
+    infoText(ctx,W,H,[[`1부터 ${upto.toLocaleString()}까지 나선으로 놓기`, .03, '#fff'],[`소수 ${primes.toLocaleString()}개에만 점 — 대각선 줄무늬가 생겨요`, .028, '#ffe7a8']], W*.04, H*.1, 'left');
+  });
+}
+
+/* --- 아르키메데스의 π --- */
+function artArchPi(cv){
+  const {ctx,W,H} = prep(cv), R = Math.min(H*.36, W*.24), cx = W*.62, cy = H*.5, ns = [3,4,5,6,8,10,12,16,24,32,48,64,96], each = 3200;
+  const poly = (n, r, rot) => { ctx.beginPath(); for (let i=0;i<=n;i++){ const a = rot + i*2*Math.PI/n; const X = cx + r*Math.cos(a), Y = cy + r*Math.sin(a); i ? ctx.lineTo(X,Y) : ctx.moveTo(X,Y); } ctx.closePath(); };
+  return loop(el => {
+    const i = Math.floor(el/each) % ns.length, n = ns[i], u = (el % each)/each, rot = -Math.PI/2;
+    bg(ctx,W,H);
+    ctx.save(); ctx.globalAlpha = Math.min(1, u*5);
+    ctx.fillStyle = 'rgba(126,232,250,.08)'; ctx.strokeStyle = '#7ee8fa'; ctx.lineWidth = 2; poly(n, R/Math.cos(Math.PI/n), rot); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,209,102,.12)'; ctx.strokeStyle = '#ffd166'; poly(n, R, rot); ctx.fill(); ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(cx,cy,R,0,Math.PI*2); ctx.stroke();
+    const lo = n*Math.sin(Math.PI/n), hi = n*Math.tan(Math.PI/n);
+    infoText(ctx,W,H,[[`정${n}각형`, .055, '#fff'],[`안쪽  ${lo.toFixed(5)}`, .034, '#ffd166'],[`π     3.14159…`, .034, '#fff'],[`바깥  ${hi.toFixed(5)}`, .034, '#7ee8fa'],[`변을 늘릴수록 π에 가까워져요 (아르키메데스, 정96각형)`, .024, 'rgba(255,255,255,.6)']], W*.05, H*.16, 'left');
+  });
+}
+
+/* --- 접선과 미분 --- */
+function artTangent(cv){
+  const {ctx,W,H} = prep(cv), f = x => x*x*x - 3*x, fp = x => 3*x*x - 3, X0 = -2.2, X1 = 2.2, dur = 11000;
+  const sx = x => W*.1 + (x - X0)/(X1 - X0)*W*.8;
+  const sy1 = y => H*.24 - y/4.5*H*.15, sy2 = y => H*.64 - y/12*H*.2;
+  const axis = (y0) => { ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(W*.08,y0); ctx.lineTo(W*.92,y0); ctx.moveTo(sx(0),y0 - H*.16); ctx.lineTo(sx(0),y0 + H*.06); ctx.stroke(); };
+  return loop(el => {
+    const e = el % (dur + 2500), t = Math.min(1, e/dur), x0 = X0 + (X1 - X0)*t;
+    bg(ctx,W,H); axis(sy1(0)); axis(sy2(0));
+    ctx.save(); ctx.strokeStyle = '#7ee8fa'; ctx.shadowColor = '#7ee8fa'; ctx.shadowBlur = 10; ctx.lineWidth = 3; ctx.beginPath();
+    for (let x=X0;x<=X1;x+=.01){ const X = sx(x), Y = sy1(f(x)); x === X0 ? ctx.moveTo(X,Y) : ctx.lineTo(X,Y); } ctx.stroke(); ctx.restore();
+    ctx.save(); ctx.strokeStyle = '#ff7eb6'; ctx.shadowColor = '#ff7eb6'; ctx.shadowBlur = 10; ctx.lineWidth = 3; ctx.beginPath();
+    for (let x=X0;x<=x0;x+=.01){ const X = sx(x), Y = sy2(fp(x)); x === X0 ? ctx.moveTo(X,Y) : ctx.lineTo(X,Y); } ctx.stroke(); ctx.restore();
+    const m = fp(x0), y0 = f(x0), d = .9;
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(sx(x0-d), sy1(y0 - m*d)); ctx.lineTo(sx(x0+d), sy1(y0 + m*d)); ctx.stroke();
+    ctx.setLineDash([5,6]); ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.moveTo(sx(x0), sy1(y0)); ctx.lineTo(sx(x0), sy2(m)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(sx(x0), sy1(y0), 6, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#ff7eb6'; ctx.beginPath(); ctx.arc(sx(x0), sy2(m), 6, 0, Math.PI*2); ctx.fill();
+    infoText(ctx,W,H,[[`f(x) = x³ − 3x`, .032, '#7ee8fa']], W*.04, H*.08, 'left');
+    infoText(ctx,W,H,[[`f′(x) = 3x² − 3`, .032, '#ff7eb6']], W*.04, H*.44, 'left');
+    infoText(ctx,W,H,[[`x = ${x0.toFixed(2)}`, .03, '#fff'],[`접선의 기울기 = ${m.toFixed(2)}`, .032, '#ffd166']], W*.96, H*.13, 'right');
+  });
+}
+
+/* --- 정적분 (리만 합) --- */
+function artRiemann(cv){
+  const {ctx,W,H} = prep(cv), f = x => x*x/4 + 1, A = 0, B = 3, exact = 5.25, ns = [2,3,4,6,8,12,16,24,32,48,64,128], each = 2600;
+  const sx = x => W*.12 + (x - A)/(B - A)*W*.62, sy = y => H*.86 - y/3.5*H*.7;
+  return loop(el => {
+    const i = Math.floor(el/each) % ns.length, n = ns[i], u = (el % each)/each, dx = (B - A)/n;
+    bg(ctx,W,H);
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(sx(A) - 10, sy(0)); ctx.lineTo(sx(B) + 30, sy(0)); ctx.moveTo(sx(A), sy(0) + 10); ctx.lineTo(sx(A), sy(3.5)); ctx.stroke();
+    let sum = 0; const show = Math.min(n, Math.ceil(u*4*n));
+    for (let k=0;k<n;k++){ const x = A + k*dx, h = f(x + dx/2); sum += h*dx; if (k >= show) continue;
+      ctx.fillStyle = `hsla(${190 + k/n*60},80%,60%,.35)`; ctx.strokeStyle = `hsla(${190 + k/n*60},80%,70%,.9)`; ctx.lineWidth = n > 40 ? .6 : 1.2;
+      ctx.fillRect(sx(x), sy(h), sx(x+dx) - sx(x), sy(0) - sy(h)); ctx.strokeRect(sx(x), sy(h), sx(x+dx) - sx(x), sy(0) - sy(h)); }
+    ctx.save(); ctx.strokeStyle = '#ffd166'; ctx.shadowColor = '#ffd166'; ctx.shadowBlur = 10; ctx.lineWidth = 3; ctx.beginPath();
+    for (let x=A;x<=B+1e-9;x+=.02){ x === A ? ctx.moveTo(sx(x), sy(f(x))) : ctx.lineTo(sx(x), sy(f(x))); } ctx.stroke(); ctx.restore();
+    mathLabel(ctx,W,H,'∫₀³ (x²/4 + 1) dx = 5.25');
+    infoText(ctx,W,H,[[`직사각형 ${n}개`, .045, '#fff'],[`넓이 합 ${sum.toFixed(4)}`, .036, '#7ee8fa'],[`오차 ${Math.abs(sum - exact).toFixed(4)}`, .03, 'rgba(255,255,255,.65)'],[`잘게 나눌수록 정적분 값에 가까워져요`, .026, 'rgba(255,255,255,.6)']], W*.96, H*.2, 'right');
+  });
+}
+
+/* --- 테일러 급수 --- */
+function artTaylor(cv){
+  const {ctx,W,H} = prep(cv), X = 2*Math.PI + .6, degs = [1,3,5,7,9,11,13,15,17], each = 2800;
+  const sx = x => W/2 + x/X*W*.46, sy = y => H*.5 - y/2*H*.36;
+  const T = (x, d) => { let s = 0, term = x; for (let k=1;k<=d;k+=2){ s += term; term *= -x*x/((k+1)*(k+2)); } return s; };
+  const fact = ['1!','3!','5!','7!'];
+  return loop(el => {
+    const i = Math.floor(el/each) % degs.length, d = degs[i], u = Math.min(1, (el % each)/700);
+    bg(ctx,W,H);
+    ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(sx(-X), sy(0)); ctx.lineTo(sx(X), sy(0)); ctx.moveTo(sx(0), sy(-2.3)); ctx.lineTo(sx(0), sy(2.3)); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.font = `${Math.round(H*.026)}px 'Malgun Gothic',sans-serif`; ctx.textAlign = 'center';
+    [[-2,'−2π'],[-1,'−π'],[1,'π'],[2,'2π']].forEach(([k,t]) => ctx.fillText(t, sx(k*Math.PI), sy(0) + H*.04));
+    ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 3; ctx.beginPath();
+    for (let x=-X;x<=X;x+=.02){ x === -X ? ctx.moveTo(sx(x), sy(Math.sin(x))) : ctx.lineTo(sx(x), sy(Math.sin(x))); } ctx.stroke();
+    ctx.globalAlpha = u; ctx.strokeStyle = '#ff7eb6'; ctx.shadowColor = '#ff7eb6'; ctx.shadowBlur = 12; ctx.lineWidth = 3; ctx.beginPath(); let pen = false;
+    for (let x=-X;x<=X;x+=.01){ const y = T(x, d); if (Math.abs(y) > 2.4){ pen = false; continue; } pen ? ctx.lineTo(sx(x), sy(y)) : ctx.moveTo(sx(x), sy(y)); pen = true; } ctx.stroke(); ctx.restore();
+    mathLabel(ctx,W,H,'sin x = x − x³/3! + x⁵/5! − x⁷/7! + …');
+    infoText(ctx,W,H,[[`${d}차 다항식까지 더하기`, .04, '#ff7eb6'],[`항을 더할수록 사인곡선과 겹치는 부분이 넓어져요`, .026, 'rgba(255,255,255,.65)']], W*.04, H*.1, 'left');
+  });
+}
+
 const ARTS = [
   {key:'heart', title:'푸리에 급수로 그린 하트', sub:'크기와 속도가 다른 원 90개가 함께 돌면 하트가 그려져요.', formula:'f(t) = Σ cₙ · e^(2πi·nt)', run: artFourier('heart','#ff7eb6')},
   {key:'star', title:'푸리에 급수로 그린 별', sub:'뾰족한 꼭짓점도 원을 여러 개 겹치면 그릴 수 있어요.', formula:'f(t) = Σ cₙ · e^(2πi·nt)', run: artFourier('star','#ffd166')},
@@ -807,16 +986,30 @@ const ARTS = [
   {key:'lissajous', title:'리사주 곡선', sub:'가로·세로로 다른 빠르기로 흔들리는 점이 그리는 곡선이에요.', formula:'x = sin(at + δ),  y = sin(bt)', run: artLissajous},
   {key:'mandel', title:'만델브로 집합', sub:'아주 간단한 식을 계속 반복하기만 해도 끝없이 복잡한 모양이 나와요.', formula:'zₙ₊₁ = zₙ² + c', run: artMandel({cx:-0.65, cy:0, w:3.0, hmin:2.6, it:300})},
   {key:'mandel2', title:'만델브로 집합 – 해마 골짜기', sub:'만델브로 집합의 경계를 확대하면 해마 꼬리 같은 나선이 끝없이 나타나요.', formula:'zₙ₊₁ = zₙ² + c', run: artMandel({cx:-0.7463, cy:0.1102, w:0.012, it:700})},
-  {key:'unit', title:'단위원과 사인곡선', sub:'원 위를 도는 점의 높이를 옆으로 펼치면 사인 그래프가 돼요.', formula:'y = sin θ', run: artUnitCircle}
+  {key:'unit', title:'단위원과 사인곡선', sub:'원 위를 도는 점의 높이를 옆으로 펼치면 사인 그래프가 돼요.', formula:'y = sin θ', run: artUnitCircle},
+  {key:'pytree', title:'피타고라스 나무', sub:'직각삼각형의 세 변에 정사각형을 붙이는 걸 반복하면 나무가 자라요.', formula:'a² + b² = c²', run: artPytree},
+  {key:'lorenz', title:'로렌츠 끌개 (나비 효과)', sub:'날씨를 계산하던 간단한 식 세 개가 나비 날개 모양을 그려요.', formula:"x' = 10(y − x)", run: artLorenz},
+  {key:'pendulum', title:'이중 진자 (카오스)', sub:'처음 각도가 아주 조금만 달라도 움직임이 완전히 달라져요.', formula:'처음 차이 0.001 → 전혀 다른 결과', run: artPendulum},
+  {key:'ulam', title:'울람 나선 (소수의 무늬)', sub:'수를 나선으로 늘어놓고 소수에만 점을 찍으면 이상하게 대각선 무늬가 보여요.', formula:'2, 3, 5, 7, 11, 13, …', run: artUlam},
+  {key:'archpi', title:'아르키메데스의 π', sub:'원 안팎에 정다각형을 그리고 변을 늘려 가며 π를 좁혀 가요.', formula:'n·sin(π/n) < π < n·tan(π/n)', run: artArchPi},
+  {key:'tangent', title:'접선의 기울기와 도함수', sub:'곡선 위를 움직이는 점의 접선 기울기를 아래에 찍으면 도함수 그래프가 돼요.', formula:"f′(x) = lim (f(x+h) − f(x)) / h", run: artTangent},
+  {key:'riemann', title:'정적분과 넓이 (리만 합)', sub:'직사각형을 잘게 나눌수록 넓이의 합이 정적분 값에 가까워져요.', formula:'∫ f(x) dx = lim Σ f(xₖ) Δx', run: artRiemann},
+  {key:'taylor', title:'테일러 급수로 만든 사인곡선', sub:'다항식을 하나씩 더하면 사인곡선을 점점 더 넓게 따라가요.', formula:'sin x = x − x³/3! + x⁵/5! − …', run: artTaylor}
 ];
 const artTitle = a => typeof a.title === 'function' ? a.title() : a.title;
-  var HEAVY=['mandel','mandel2'];
+  var HEAVY=['mandel','mandel2'],small=Math.min(window.innerWidth,window.innerHeight)<700,artSeq=false;
   var artPool=ARTS.filter(function(a){return HEAVY.indexOf(a.key)<0;});
+  /* 학원관리 [대시보드] 메뉴에서 정한 수학 아트 순서·체크를 그대로 따름 */
+  function applyArts(c){if(!c||!Array.isArray(c.artOrder))return;var off=c.artsOff||[];
+    var list=c.artOrder.map(function(k){return ARTS.find(function(a){return a.key===k;});}).filter(function(a){return a&&off.indexOf(a.key)<0&&!(small&&HEAVY.indexOf(a.key)>=0);});
+    ARTS.forEach(function(a){if(c.artOrder.indexOf(a.key)<0&&off.indexOf(a.key)<0&&HEAVY.indexOf(a.key)<0)list.push(a);});
+    if(list.length)artPool=list;artSeq=!!c.artSeq;if(c.artText)S.artText=c.artText;aq=[];}
   var photos=[],aq=[],pq=[],layers=[document.getElementById('hL0'),document.getElementById('hL1')],cur=0,timer=null,visible=true,running=false,tok=0;
   var PHOTO_MS=6500,ART_MS=16000,step=0;
+  var artsReady=fetch(PUB+'home/arts.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(applyArts).catch(function(){});
   fetch(PUB+'dash/media.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():{items:[]};}).then(function(j){
     photos=(j.items||[]).filter(function(it){return (it.cat==='kr'||it.cat==='eu')&&it.type!=='video';}).map(function(it){return {url:PUB+it.path,title:it.title||'',sub:it.sub||'',cat:it.cat==='kr'?'국내':'해외 · 유럽'};});
-  }).catch(function(){}).then(function(){if(!running)next();});
+  }).catch(function(){}).then(function(){return artsReady;}).then(function(){if(!running)next();});
   function clean(L){if(L._stop){L._stop();L._stop=null;}L.innerHTML='';}
   function cap(c,t,s){var el=document.getElementById('hCap');el.style.opacity=0;setTimeout(function(){
     document.getElementById('hCat').textContent=c;document.getElementById('hTitle').textContent=t||'';document.getElementById('hSub').textContent=s||'';el.style.opacity=1;},400);}
@@ -830,7 +1023,7 @@ const artTitle = a => typeof a.title === 'function' ? a.title() : a.title;
         var z=1.04+Math.random()*.05;img.animate([{transform:'scale('+z+')'},{transform:'scale('+(z+.08)+')'}],{duration:PHOTO_MS+1500,fill:'forwards'});
         show(L,['사진 · '+p.cat,p.title,p.sub],PHOTO_MS);}).catch(function(){timer=setTimeout(next,300);});
     }else{
-      if(!aq.length)aq=shuffle(artPool.slice());var a=aq.pop(),cv=document.createElement('canvas');L.appendChild(cv);
+      if(!aq.length)aq=artSeq?artPool.slice().reverse():shuffle(artPool.slice());var a=aq.pop(),cv=document.createElement('canvas');L.appendChild(cv);
       try{L._stop=a.run(cv);}catch(e){timer=setTimeout(next,300);return;}
       show(L,['수학 아트',artTitle(a),a.formula],ART_MS);
     }
