@@ -219,6 +219,30 @@ a{color:#1f3a68}a:hover{color:#142849}
 })();
 
 
+/* 홈페이지 글: 학원관리 [대시보드 → 홈페이지 글 고치기]에서 고친 내용으로 바꿔 보여 줌 */
+function hpTag(doc){var out=[];doc.querySelectorAll('section[id]').forEach(function(sec){var i=0;sec.querySelectorAll('h1,h2,h3,p,span,li,a,button').forEach(function(el){
+  if(el.closest('#heroMedia,#resGrid,svg,script'))return;if(el.querySelector('h1,h2,h3,p,span,li,a,button,div,svg,img'))return;if(!el.textContent.trim())return;out.push([sec.id+'.'+(i++),el])})});return out}
+var HP_FONTS={'Noto Serif KR':'serif','Nanum Myeongjo':'serif','Gowun Batang':'serif','Song Myung':'serif','Noto Sans KR':'sans-serif','Nanum Gothic':'sans-serif','Gowun Dodum':'sans-serif','IBM Plex Sans KR':'sans-serif','Do Hyeon':'sans-serif','Black Han Sans':'sans-serif','Jua':'sans-serif','Sunflower':'sans-serif'};
+
+function hpHex(h,f){h=h.replace('#','');var n=parseInt(h,16),r=n>>16,g=n>>8&255,b=n&255;function m(c){return Math.round(f<0?c*(1+f):c+(255-c)*f)}return '#'+[m(r),m(g),m(b)].map(function(c){return ('0'+c.toString(16)).slice(-2)}).join('')}
+function hpApply(j){if(!j)return;var T=j.texts||{},E=function(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')};
+  hpTag(document).forEach(function(p){var el=p[1];if(el.dataset.o0==null)el.dataset.o0=el.innerHTML;el.innerHTML=T[p[0]]!=null?E(T[p[0]]).replace(/\n/g,'<br>'):el.dataset.o0});
+  var L=j.links||{};document.querySelectorAll('a[href^="tel:"]').forEach(function(a){if(a.dataset.oh==null)a.dataset.oh=a.getAttribute('href');a.href=L.tel?'tel:'+String(L.tel).replace(/[^\d+]/g,''):a.dataset.oh});
+  document.querySelectorAll('a[href*="pf.kakao.com"]').forEach(function(a){if(a.dataset.oh==null)a.dataset.oh=a.getAttribute('href');a.href=L.kakao||a.dataset.oh});
+  var S=j.style||{},c=/^#[0-9a-f]{6}$/i.test(S.color||'')?S.color:'',tf=HP_FONTS[S.titleFont]?S.titleFont:'',bf=HP_FONTS[S.bodyFont]?S.bodyFont:'';
+  var need=[tf,bf].filter(function(f){return f&&f!=='Noto Sans KR'&&f!=='Noto Serif KR'});
+  if(need.length){var id='hpFontLink',lk=document.getElementById(id)||document.head.appendChild(Object.assign(document.createElement('link'),{id:id,rel:'stylesheet'}));lk.href='https://fonts.googleapis.com/css2?'+need.map(function(f){return 'family='+f.replace(/ /g,'+')+':wght@400;700'}).join('&')+'&display=swap'}
+  var map=c?[['#1f3a68',c],['#142849',hpHex(c,-.35)],['#e8edf6',hpHex(c,.9)],['#d6dcea',hpHex(c,.82)]]:[];
+  document.querySelectorAll('[style]').forEach(function(el){if(el.closest('#heroMedia'))return;var o=el.getAttribute('data-ost');if(o==null){o=el.getAttribute('style');if(!/1f3a68|142849|e8edf6|d6dcea|Noto S/i.test(o))return;el.setAttribute('data-ost',o)}
+    var v=o;map.forEach(function(m){v=v.split(m[0]).join(m[1])});if(tf)v=v.split("'Noto Serif KR',serif").join("'"+tf+"',"+HP_FONTS[tf]);if(bf)v=v.split("'Noto Sans KR',sans-serif").join("'"+bf+"',"+HP_FONTS[bf]);el.setAttribute('style',v)});
+  var st=document.getElementById('hpStyleX')||document.head.appendChild(Object.assign(document.createElement('style'),{id:'hpStyleX'}));st.textContent=c?'a{color:'+c+'}a:hover{color:'+hpHex(c,-.35)+'}':'';
+}
+(function(){var pv=/#hpv=(.+)$/.exec(location.hash);if(pv){try{hpApply(JSON.parse(decodeURIComponent(pv[1])))}catch(e){}return}
+  try{hpApply(JSON.parse(localStorage.getItem('hp_site')||'null'))}catch(e){}
+  if(!window.fetch)return;var PUB='https://qbempbldglsplueoaasu.supabase.co/storage/v1/object/public/app/';
+  fetch(PUB+'home/site.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():{}}).then(function(j){try{localStorage.setItem('hp_site',JSON.stringify(j))}catch(e){}hpApply(j)}).catch(function(){});
+})();
+
 /* 성적 우수자 사진: 학원관리에서 올린 사진이 있으면 그걸로 보여 줌 (없으면 지금 사진 그대로) */
 (function(){
   var g=document.getElementById('resGrid');if(!g||!window.fetch)return;
