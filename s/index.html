@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>학원 홈페이지</title>
+<!-- 학원크루 '홈페이지 만들기'에서 올린 홈페이지를 불러와 보여 주는 페이지 (2026-12-28) -->
+<style>body{margin:0;height:100vh;display:grid;place-items:center;font-family:system-ui,'Malgun Gothic',sans-serif;color:#64748b;background:#f8fafc}</style>
+</head><body><p id="m">홈페이지를 불러오는 중…</p>
+<script>
+(async function(){
+  var m=document.getElementById('m');
+  var a=(new URLSearchParams(location.search).get('a')||location.hash.slice(1)||'').toLowerCase().replace(/[^a-z0-9-]/g,'');
+  if(!a){m.textContent='홈페이지 주소가 잘못됐어요.';return}
+  try{
+    var r=await fetch('https://qbempbldglsplueoaasu.supabase.co/storage/v1/object/public/app/site/'+a+'.html?t='+Math.floor(Date.now()/60000));
+    if(!r.ok)throw 0;
+    var h=await r.text();
+    document.open();document.write(h);document.close();
+  }catch(e){m.textContent='아직 올라온 홈페이지가 없어요.'}
+})();
+</script>
+</body></html>
